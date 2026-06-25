@@ -1,0 +1,24 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv/
+.python-version
+.pyproject.toml
+uv.lock
+
+# data
+data/
+
+# CLAUDE
+.claude/
+.claude_cache/
+.claude_config/
+.claudeignore
+CLAUDE.md
+
