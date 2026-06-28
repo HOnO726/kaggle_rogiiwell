@@ -1,0 +1,6 @@
+# 生成物
+best_model.pt
+submission.csv
+val_wells.json
+feature_stats.json
+__pycache__/

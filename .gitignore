@@ -9,11 +9,13 @@ wheels/
 # Virtual environments
 .venv/
 .python-version
-.pyproject.toml
+pyproject.toml
 uv.lock
+main.py
 
 # data
 data/
+data_rogii/
 
 # CLAUDE
 .claude/
@@ -22,3 +24,6 @@ data/
 .claudeignore
 CLAUDE.md
 
+# pytorch
+*.pt
+*.pth

@@ -1,5 +1,5 @@
 def main():
-    print("Hello from rogiiwell!")
+    print("Hello from kaggle-rogiiwell!")
 
 
 if __name__ == "__main__":
