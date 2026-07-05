@@ -1,0 +1,10 @@
+device=cuda  amp=torch.bfloat16
+feature_stats: {'dz_std': 0.2742515595604386, 'dgr_std': 0.2323084447227502, 'dgrdtvt_std': 13.640409213021211}
+train wells=619  val wells=154
+model_seed=42  tag='_noaug'
+preloading wells into RAM ...
+offset features: train cov=515/619  val cov=125/154
+train windows/epoch=1171
+autoregressive val on 48 wells (full prediction region w/ carry)
+model params=2.72M
+[epoch   1] lr=1.52e-04  train_rmse=  65.30ft  val_rmse=  31.98ft  (baseline= 101.07ft)  vram=0.95GB *

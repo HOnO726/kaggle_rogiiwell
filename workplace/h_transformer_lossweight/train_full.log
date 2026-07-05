@@ -1,0 +1,32 @@
+device=cuda  amp=torch.bfloat16
+feature_stats: {'dz_std': 0.2742515595604386, 'dgr_std': 0.2323084447227502, 'dgrdtvt_std': 13.640409213021211, 'dip_slope_med': 0.034193548387168135}
+train wells=619  val wells=154
+preloading wells into RAM ...
+loss weighting: slope_alpha=2.0 slope_clip=4.0 slope_med=0.0342 ft/pt
+train windows/epoch=2965
+autoregressive val on 48 wells (full prediction region w/ carry)
+model params=2.68M
+[epoch   1] lr=1.51e-04  train_rmse=  30.39ft  val_rmse=  37.06ft  (baseline= 101.07ft) *
+[epoch   2] lr=3.01e-04  train_rmse=  19.08ft  val_rmse=  29.33ft  (baseline= 101.07ft) *
+[epoch   3] lr=4.51e-04  train_rmse=  16.79ft  val_rmse=  22.60ft  (baseline= 101.07ft) *
+[epoch   4] lr=6.00e-04  train_rmse=  17.17ft  val_rmse=  28.25ft  (baseline= 101.07ft)
+[epoch   5] lr=5.99e-04  train_rmse=  15.31ft  val_rmse=  23.80ft  (baseline= 101.07ft)
+[epoch   6] lr=5.95e-04  train_rmse=  13.43ft  val_rmse=  25.86ft  (baseline= 101.07ft)
+[epoch   7] lr=5.90e-04  train_rmse=  12.61ft  val_rmse=  20.49ft  (baseline= 101.07ft) *
+[epoch   8] lr=5.82e-04  train_rmse=  12.84ft  val_rmse=  25.96ft  (baseline= 101.07ft)
+[epoch   9] lr=5.72e-04  train_rmse=  12.30ft  val_rmse=  24.44ft  (baseline= 101.07ft)
+[epoch  10] lr=5.60e-04  train_rmse=  11.64ft  val_rmse=  16.11ft  (baseline= 101.07ft) *
+[epoch  11] lr=5.46e-04  train_rmse=  13.28ft  val_rmse=  17.91ft  (baseline= 101.07ft)
+[epoch  12] lr=5.30e-04  train_rmse=  12.04ft  val_rmse=  17.83ft  (baseline= 101.07ft)
+[epoch  13] lr=5.12e-04  train_rmse=  12.26ft  val_rmse=  21.71ft  (baseline= 101.07ft)
+[epoch  14] lr=4.93e-04  train_rmse=  11.91ft  val_rmse=  17.89ft  (baseline= 101.07ft)
+[epoch  15] lr=4.72e-04  train_rmse=  11.12ft  val_rmse=  17.98ft  (baseline= 101.07ft)
+[epoch  16] lr=4.50e-04  train_rmse=  11.19ft  val_rmse=  18.42ft  (baseline= 101.07ft)
+[epoch  17] lr=4.27e-04  train_rmse=  10.95ft  val_rmse=  24.86ft  (baseline= 101.07ft)
+[epoch  18] lr=4.03e-04  train_rmse=  10.94ft  val_rmse=  20.61ft  (baseline= 101.07ft)
+[epoch  19] lr=3.78e-04  train_rmse=  11.05ft  val_rmse=  16.42ft  (baseline= 101.07ft)
+[epoch  20] lr=3.52e-04  train_rmse=  10.45ft  val_rmse=  18.57ft  (baseline= 101.07ft)
+early stopping (patience=10)
+done. best val_rmse=16.11ft @ epoch 10  -> /home/hono/kaggle/kaggle_rogiiwell/workplace/h_transformer_lossweight/best_model.pt
+history -> /home/hono/kaggle/kaggle_rogiiwell/workplace/h_transformer_lossweight/history.json
+learning curve -> /home/hono/kaggle/kaggle_rogiiwell/workplace/h_transformer_lossweight/learning_curve.png

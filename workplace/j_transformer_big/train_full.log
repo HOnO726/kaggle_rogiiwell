@@ -1,0 +1,30 @@
+device=cuda  amp=torch.bfloat16
+feature_stats: {'dz_std': 0.2742515595604386, 'dgr_std': 0.2323084447227502, 'dgrdtvt_std': 13.640409213021211}
+train wells=619  val wells=154
+model_seed=42  tag=''
+preloading wells into RAM ...
+offset features: train cov=515/619  val cov=125/154
+train windows/epoch=2965
+autoregressive val on 48 wells (full prediction region w/ carry)
+model params=26.04M
+[epoch   1] lr=1.01e-04  train_rmse=  28.91ft  val_rmse=  55.74ft  (baseline= 101.07ft)  vram=2.92GB *
+[epoch   2] lr=2.01e-04  train_rmse=  22.91ft  val_rmse=  23.66ft  (baseline= 101.07ft)  vram=2.92GB *
+[epoch   3] lr=3.01e-04  train_rmse=  20.20ft  val_rmse=  46.10ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch   4] lr=4.00e-04  train_rmse=  19.69ft  val_rmse=  23.05ft  (baseline= 101.07ft)  vram=2.92GB *
+[epoch   5] lr=3.99e-04  train_rmse=  15.59ft  val_rmse=  28.05ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch   6] lr=3.97e-04  train_rmse=  15.17ft  val_rmse=  33.01ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch   7] lr=3.93e-04  train_rmse=  14.05ft  val_rmse=  16.70ft  (baseline= 101.07ft)  vram=2.92GB *
+[epoch   8] lr=3.88e-04  train_rmse=  14.03ft  val_rmse=  18.18ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch   9] lr=3.81e-04  train_rmse=  13.46ft  val_rmse=  19.86ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch  10] lr=3.73e-04  train_rmse=  11.90ft  val_rmse=  29.14ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch  11] lr=3.64e-04  train_rmse=  12.22ft  val_rmse=  18.78ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch  12] lr=3.53e-04  train_rmse=  12.01ft  val_rmse=  23.88ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch  13] lr=3.41e-04  train_rmse=  11.78ft  val_rmse=  25.20ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch  14] lr=3.29e-04  train_rmse=  12.34ft  val_rmse=  17.66ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch  15] lr=3.15e-04  train_rmse=  10.97ft  val_rmse=  19.23ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch  16] lr=3.00e-04  train_rmse=  10.79ft  val_rmse=  18.64ft  (baseline= 101.07ft)  vram=2.92GB
+[epoch  17] lr=2.85e-04  train_rmse=  11.23ft  val_rmse=  23.35ft  (baseline= 101.07ft)  vram=2.92GB
+early stopping (patience=10)
+done. best val_rmse=16.70ft @ epoch 7  -> /home/hono/kaggle/kaggle_rogiiwell/workplace/j_transformer_big/best_model.pt
+history -> /home/hono/kaggle/kaggle_rogiiwell/workplace/j_transformer_big/history.json
+learning curve -> /home/hono/kaggle/kaggle_rogiiwell/workplace/j_transformer_big/learning_curve.png

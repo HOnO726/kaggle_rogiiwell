@@ -1,0 +1,181 @@
+"""diagnose.py — train/val ギャップの内訳を分離する診断スクリプト（再学習不要）
+
+best_model.pt をそのまま使い、val 坑井に対して 2 通りの RMSE を測る:
+
+  - val_tf      : train と同じ **teacher forcing・1 窓**（真の dip 文脈を与える）での
+                  予測区間 RMSE。「未知坑井への純粋な汎化性能」に相当。
+  - val_autoreg : 本番と同形の **自己回帰 carry 推論**での予測区間 RMSE（全 val 坑井）。
+                  val_tf との差 = carry の誤差累積（exposure bias）の寄与。
+
+判定:
+  val_tf ≈ train(≈9ft)        → 汎化は問題なし。ギャップの主犯は carry 累積 → 推論方式を直す。
+  val_tf >> train (≳15ft)     → 純粋な汎化ギャップ → 正則化 / 特徴 / データ。
+
+実行:
+  cd f_transformer_driftnoise && uv run python diagnose.py
+  uv run python diagnose.py --limit 60   # 動作確認（val 坑井を制限）
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from dataclasses import dataclass, fields
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from dataset import DIP_SCALE, build_window, preload_wells
+from train import Config, build_model, autoreg_fill
+
+HERE = Path(__file__).resolve().parent
+CKPT_PATH = HERE / "best_model.pt"
+VAL_SPLIT_PATH = HERE / "val_wells.json"
+
+
+def cfg_from_ckpt(d: dict) -> Config:
+    """checkpoint に保存された cfg dict から Config を復元（未知キーは無視）。"""
+    known = {f.name for f in fields(Config)}
+    return Config(**{k: v for k, v in d.items() if k in known})
+
+
+@torch.no_grad()
+def evaluate_teacher_forcing(model, store, stats, cfg, device, amp_dtype, well_ids):
+    """val を train と同じ 1 窓 teacher forcing で評価。
+
+    真の PS をアンカーに既知文脈 [a-val_known_len+1, a] へ *真値* dip を与え、
+    予測区間を 1 窓で出して masked RMSE(ft) を返す（誤差累積なし）。
+    per-well の dTVT も併せて返す（分布確認用）。
+    """
+    model.eval()
+    se = n = 0.0
+    per_well = []
+    for wid in well_ids:
+        w = store[wid]
+        if w.ps < cfg.min_known or w.n - w.ps < cfg.min_pred:
+            continue
+        a = w.ps - 1
+        known_len = min(w.ps, cfg.val_known_len)
+        s = a - known_len + 1
+        pred_len = min(w.n - (a + 1), cfg.L - known_len)
+        e = a + 1 + pred_len
+        feat, twf, target, loss_mask = build_window(w, s, e, a, stats, cfg.tw_max)
+        horiz = torch.from_numpy(feat).unsqueeze(0).to(device)
+        tw = torch.from_numpy(twf).unsqueeze(0).to(device)
+        hpad = torch.zeros(1, feat.shape[0], dtype=torch.bool, device=device)
+        tpad = torch.zeros(1, twf.shape[0], dtype=torch.bool, device=device)
+        with torch.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
+            pred = model(horiz, tw, hpad, tpad).float().cpu().numpy()[0]
+        m = loss_mask > 0.5
+        if not m.any():
+            continue
+        d = (pred[m] - target[m]) * DIP_SCALE
+        se += float(np.sum(d * d)); n += int(m.sum())
+        per_well.append((wid, math.sqrt(float(np.mean(d * d))), int(m.sum())))
+    rmse = math.sqrt(se / n) if n else float("nan")
+    return rmse, per_well
+
+
+@torch.no_grad()
+def evaluate_autoreg_perwell(model, store, stats, cfg, device, amp_dtype, well_ids):
+    """全 val 坑井で自己回帰 carry の RMSE(ft) を返す（per-well 付き）。"""
+    model.eval()
+    se = n = base_se = 0.0
+    per_well = []
+    for wid in well_ids:
+        w = store[wid]
+        if w.n - w.ps < 1:
+            continue
+        true_dip = w.dip.copy()
+        work = true_dip.copy()
+        work[w.ps:] = np.nan
+        saved = w.dip
+        w.dip = work
+        try:
+            autoreg_fill(model, w, cfg, stats, device, amp_dtype)
+            pr = w.dip[w.ps:w.n]; gt = true_dip[w.ps:w.n]
+            valid = ~np.isnan(gt)
+            if not valid.any():
+                continue
+            d = pr[valid] - gt[valid]
+            se += float(np.sum(d * d)); n += int(valid.sum())
+            dip_a0 = float(true_dip[w.ps - 1]) if not np.isnan(true_dip[w.ps - 1]) else 0.0
+            bd = dip_a0 - gt[valid]
+            base_se += float(np.sum(bd * bd))
+            per_well.append((wid, math.sqrt(float(np.mean(d * d))), int(valid.sum())))
+        finally:
+            w.dip = saved
+    rmse = math.sqrt(se / n) if n else float("nan")
+    base = math.sqrt(base_se / n) if n else float("nan")
+    return rmse, base, per_well
+
+
+def pct(xs, q):
+    return float(np.percentile(xs, q)) if xs else float("nan")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--limit", type=int, default=None, help="val 坑井数を制限")
+    args = ap.parse_args()
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    ckpt = torch.load(CKPT_PATH, map_location=device)
+    cfg = cfg_from_ckpt(ckpt["cfg"])
+    stats = ckpt["stats"]
+    amp_dtype = torch.bfloat16 if (cfg.amp and device.type == "cuda") else None
+    print(f"device={device}  amp={amp_dtype}")
+    print(f"ckpt best val_rmse(48 wells, autoreg)={ckpt.get('val_rmse'):.2f}ft")
+
+    model = build_model(cfg, device)
+    model.load_state_dict(ckpt["model"])
+    model.eval()
+
+    val_ids = json.loads(VAL_SPLIT_PATH.read_text())["val"]
+    if args.limit:
+        val_ids = val_ids[:args.limit]
+    store = preload_wells(val_ids, "train")
+    eval_ids = [wid for wid in sorted(store) if store[wid].n - store[wid].ps >= 1]
+    print(f"val wells loaded={len(store)}  with prediction region={len(eval_ids)}\n")
+
+    # 1) teacher forcing 1 窓（train と同じプロトコル）
+    tf_rmse, tf_pw = evaluate_teacher_forcing(
+        model, store, stats, cfg, device, amp_dtype, eval_ids)
+    # 2) 自己回帰 carry（全 val 坑井, 本番と同形）
+    ar_rmse, base_rmse, ar_pw = evaluate_autoreg_perwell(
+        model, store, stats, cfg, device, amp_dtype, eval_ids)
+
+    tf_w = [r for _, r, _ in tf_pw]
+    ar_w = [r for _, r, _ in ar_pw]
+
+    print("=" * 64)
+    print(f"baseline (anchor dip 一定)        : {base_rmse:7.2f} ft")
+    print(f"val_tf   (teacher forcing, 1 窓)   : {tf_rmse:7.2f} ft   "
+          f"[per-well p50={pct(tf_w,50):.1f} p90={pct(tf_w,90):.1f} max={max(tf_w):.1f}]")
+    print(f"val_autoreg (carry, 全{len(eval_ids)}坑井) : {ar_rmse:7.2f} ft   "
+          f"[per-well p50={pct(ar_w,50):.1f} p90={pct(ar_w,90):.1f} max={max(ar_w):.1f}]")
+    print("-" * 64)
+    print(f"carry 累積による悪化 (autoreg - tf): {ar_rmse - tf_rmse:+7.2f} ft")
+    print("=" * 64)
+
+    # ワースト坑井（carry）トップ10 — どの坑井で累積が暴れるか
+    ar_sorted = sorted(ar_pw, key=lambda x: -x[1])[:10]
+    print("\nworst autoreg wells (wid, rmse_ft, n_pred):")
+    for wid, r, npred in ar_sorted:
+        tf_r = next((rr for ww, rr, _ in tf_pw if ww == wid), float("nan"))
+        print(f"  {wid}  carry={r:7.2f}  tf={tf_r:7.2f}  n={npred}")
+
+    # 判定の目安
+    print("\n--- 判定の目安 ---")
+    if tf_rmse <= 11:
+        print(f"val_tf={tf_rmse:.1f}ft ≈ train → 汎化はOK。主犯は carry 累積 "
+              f"(+{ar_rmse - tf_rmse:.1f}ft)。推論方式（窓オーバーラップ平均 / "
+              f"scheduled sampling / アンカー引き戻し）を優先。")
+    else:
+        print(f"val_tf={tf_rmse:.1f}ft >> train → 純粋な汎化ギャップが主。"
+              f"正則化・特徴量（近傍 offset well 等）・データを優先。")
+
+
+if __name__ == "__main__":
+    main()

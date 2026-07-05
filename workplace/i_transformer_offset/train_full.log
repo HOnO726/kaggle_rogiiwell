@@ -1,0 +1,46 @@
+device=cuda  amp=torch.bfloat16
+feature_stats: {'dz_std': 0.2742515595604386, 'dgr_std': 0.2323084447227502, 'dgrdtvt_std': 13.640409213021211}
+train wells=619  val wells=154
+preloading wells into RAM ...
+offset features: train cov=515/619  val cov=125/154
+train windows/epoch=2965
+autoregressive val on 48 wells (full prediction region w/ carry)
+model params=2.68M
+[epoch   1] lr=1.51e-04  train_rmse=  27.77ft  val_rmse=  34.58ft  (baseline= 101.07ft) *
+[epoch   2] lr=3.01e-04  train_rmse=  19.07ft  val_rmse=  23.60ft  (baseline= 101.07ft) *
+[epoch   3] lr=4.51e-04  train_rmse=  17.55ft  val_rmse=  22.47ft  (baseline= 101.07ft) *
+[epoch   4] lr=6.00e-04  train_rmse=  14.55ft  val_rmse=  20.85ft  (baseline= 101.07ft) *
+[epoch   5] lr=5.99e-04  train_rmse=  14.47ft  val_rmse=  26.32ft  (baseline= 101.07ft)
+[epoch   6] lr=5.95e-04  train_rmse=  12.97ft  val_rmse=  24.99ft  (baseline= 101.07ft)
+[epoch   7] lr=5.90e-04  train_rmse=  12.62ft  val_rmse=  25.97ft  (baseline= 101.07ft)
+[epoch   8] lr=5.82e-04  train_rmse=  12.61ft  val_rmse=  27.53ft  (baseline= 101.07ft)
+[epoch   9] lr=5.72e-04  train_rmse=  12.23ft  val_rmse=  17.89ft  (baseline= 101.07ft) *
+[epoch  10] lr=5.60e-04  train_rmse=  11.72ft  val_rmse=  18.30ft  (baseline= 101.07ft)
+[epoch  11] lr=5.46e-04  train_rmse=  12.37ft  val_rmse=  23.89ft  (baseline= 101.07ft)
+[epoch  12] lr=5.30e-04  train_rmse=  11.28ft  val_rmse=  22.01ft  (baseline= 101.07ft)
+[epoch  13] lr=5.12e-04  train_rmse=  11.88ft  val_rmse=  18.33ft  (baseline= 101.07ft)
+[epoch  14] lr=4.93e-04  train_rmse=  11.10ft  val_rmse=  16.81ft  (baseline= 101.07ft) *
+[epoch  15] lr=4.72e-04  train_rmse=  11.03ft  val_rmse=  25.77ft  (baseline= 101.07ft)
+[epoch  16] lr=4.50e-04  train_rmse=  10.77ft  val_rmse=  19.45ft  (baseline= 101.07ft)
+[epoch  17] lr=4.27e-04  train_rmse=  10.42ft  val_rmse=  18.23ft  (baseline= 101.07ft)
+[epoch  18] lr=4.03e-04  train_rmse=   9.94ft  val_rmse=  16.78ft  (baseline= 101.07ft) *
+[epoch  19] lr=3.78e-04  train_rmse=  10.17ft  val_rmse=  16.40ft  (baseline= 101.07ft) *
+[epoch  20] lr=3.52e-04  train_rmse=  10.03ft  val_rmse=  17.64ft  (baseline= 101.07ft)
+[epoch  21] lr=3.26e-04  train_rmse=   9.92ft  val_rmse=  16.34ft  (baseline= 101.07ft) *
+[epoch  22] lr=3.00e-04  train_rmse=   9.51ft  val_rmse=  17.19ft  (baseline= 101.07ft)
+[epoch  23] lr=2.74e-04  train_rmse=   9.14ft  val_rmse=  17.29ft  (baseline= 101.07ft)
+[epoch  24] lr=2.48e-04  train_rmse=   9.72ft  val_rmse=  15.65ft  (baseline= 101.07ft) *
+[epoch  25] lr=2.22e-04  train_rmse=   9.48ft  val_rmse=  18.73ft  (baseline= 101.07ft)
+[epoch  26] lr=1.97e-04  train_rmse=   8.75ft  val_rmse=  15.76ft  (baseline= 101.07ft)
+[epoch  27] lr=1.73e-04  train_rmse=   8.81ft  val_rmse=  15.74ft  (baseline= 101.07ft)
+[epoch  28] lr=1.50e-04  train_rmse=   8.45ft  val_rmse=  16.15ft  (baseline= 101.07ft)
+[epoch  29] lr=1.28e-04  train_rmse=   8.81ft  val_rmse=  18.32ft  (baseline= 101.07ft)
+[epoch  30] lr=1.07e-04  train_rmse=   8.39ft  val_rmse=  16.45ft  (baseline= 101.07ft)
+[epoch  31] lr=8.79e-05  train_rmse=   8.47ft  val_rmse=  16.83ft  (baseline= 101.07ft)
+[epoch  32] lr=7.02e-05  train_rmse=   8.35ft  val_rmse=  16.28ft  (baseline= 101.07ft)
+[epoch  33] lr=5.43e-05  train_rmse=   8.04ft  val_rmse=  17.75ft  (baseline= 101.07ft)
+[epoch  34] lr=4.02e-05  train_rmse=   7.98ft  val_rmse=  16.45ft  (baseline= 101.07ft)
+early stopping (patience=10)
+done. best val_rmse=15.65ft @ epoch 24  -> /home/hono/kaggle/kaggle_rogiiwell/workplace/i_transformer_offset/best_model.pt
+history -> /home/hono/kaggle/kaggle_rogiiwell/workplace/i_transformer_offset/history.json
+learning curve -> /home/hono/kaggle/kaggle_rogiiwell/workplace/i_transformer_offset/learning_curve.png

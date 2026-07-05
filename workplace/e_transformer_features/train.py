@@ -45,13 +45,15 @@ HISTORY_PATH = HERE / "history.json"
 @dataclass
 class Config:
     # データ / 窓
-    L: int = 1536
+    L: int = 3072                 # ③ 窓長を拡大（carry 回数を削減: 中央値 4838 点 → 2 窓）
     tw_max: int = 1024
     min_known: int = 64
     min_pred: int = 64
     type1_prob: float = 0.34
     val_known_len: int = 256
     val_ratio: float = 0.2
+    carry_smooth: int = 7         # ③ carry する予測 dip 末尾の平滑窓（外れ値の伝播抑制, 0=off）
+    val_eval_limit: int = 48      # ① 自己回帰 val を毎エポック走らせる坑井数（速度のため subset）
     # モデル
     d_model: int = 192
     nhead: int = 8
@@ -60,14 +62,14 @@ class Config:
     ffn: int = 512
     dropout: float = 0.1
     # 学習
-    batch_size: int = 4
-    accum_steps: int = 4          # 実効バッチ = 16
-    epochs: int = 30
-    lr: float = 1e-3
+    batch_size: int = 2           # ③ L 拡大に伴い VRAM 節約（RTX 3050 / 8GB 想定）
+    accum_steps: int = 8          # 実効バッチ = 16（batch_size×accum_steps を維持）
+    epochs: int = 40              # ④ エポック増（真の val 指標で収束まで回す）
+    lr: float = 6e-4              # ④ lr 低下（val の乱高下を抑制）
     weight_decay: float = 1e-4
     grad_clip: float = 1.0
-    warmup_frac: float = 0.05
-    patience: int = 6             # early stopping
+    warmup_frac: float = 0.1      # ④ warmup 延長で序盤の安定化
+    patience: int = 10            # ④ early stopping を緩める（真の指標は改善が緩やか）
     seed: int = 42
     num_workers: int = 0
     amp: bool = True
@@ -163,22 +165,69 @@ def build_model(cfg: Config, device) -> WellDipTransformer:
 
 
 @torch.no_grad()
-def evaluate(model, loader, device, amp_dtype) -> tuple[float, float]:
-    """検証 RMSE(ft) と baseline-only RMSE(ft) を返す。"""
+def autoreg_fill(model, w, cfg, stats, device, amp_dtype):
+    """w.dip[ps:] を自己回帰スライド推論で埋める（破壊的更新）。
+
+    各窓のアンカー dip を直前窓の予測で carry する本番推論そのもの。
+    carry_smooth>0 のとき、予測 dip 末尾を平滑化してから次窓の既知文脈に流す
+    （外れ値1点がアンカーに乗って累積する事故を抑える）。
+    """
+    n, ps, L = w.n, w.ps, min(cfg.L, w.n)
+    cur = ps
+    while cur < n:
+        a = cur - 1
+        known_len = min(a + 1, cfg.val_known_len)
+        s = a - known_len + 1
+        e = min(n, a + 1 + (L - known_len))
+        feat, twf, _, _ = build_window(w, s, e, a, stats, cfg.tw_max)
+        horiz = torch.from_numpy(feat).unsqueeze(0).to(device)
+        tw = torch.from_numpy(twf).unsqueeze(0).to(device)
+        hpad = torch.zeros(1, feat.shape[0], dtype=torch.bool, device=device)
+        tpad = torch.zeros(1, twf.shape[0], dtype=torch.bool, device=device)
+        with torch.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
+            pred = model(horiz, tw, hpad, tpad).float().cpu().numpy()[0]
+        dip_a = float(w.dip[a]) if not np.isnan(w.dip[a]) else 0.0
+        seg = pred[(a + 1 - s):(e - s)] * DIP_SCALE + dip_a
+        if cfg.carry_smooth and len(seg) >= 3:
+            seg = pd.Series(seg).rolling(
+                cfg.carry_smooth, center=True, min_periods=1).mean().to_numpy()
+        w.dip[a + 1:e] = seg.astype(np.float32)
+        cur = e
+
+
+@torch.no_grad()
+def evaluate_autoreg(model, store, stats, cfg, device, amp_dtype, well_ids) -> tuple[float, float]:
+    """① 本番と同形の自己回帰 carry 推論で、予測区間 *全体* の RMSE(ft) を返す。
+
+    既知区間のみ真 dip を残し予測区間を NaN にした作業配列で carry 推論し、
+    真値 dip と突き合わせる（baseline は両者で打ち消すので dip 残差差 = dTVT）。
+    baseline_rmse は「アンカー dip を一定とみなす」素朴予測の RMSE。
+    """
     model.eval()
     se = n = base_se = 0.0
-    for batch in loader:
-        horiz = batch["horiz"].to(device); tw = batch["typewell"].to(device)
-        hpad = batch["horiz_pad"].to(device); tpad = batch["typewell_pad"].to(device)
-        target = batch["target"].to(device); mask = batch["loss_mask"].to(device)
-        with torch.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
-            pred = model(horiz, tw, hpad, tpad).float()
-        m = mask > 0.5
-        if m.sum() == 0:
+    for wid in well_ids:
+        w = store[wid]
+        if w.n - w.ps < 1:
             continue
-        diff = (pred[m] - target[m]) * DIP_SCALE
-        se += float((diff * diff).sum()); n += int(m.sum())
-        base_se += float(((target[m] * DIP_SCALE) ** 2).sum())  # 予測=0 のとき
+        true_dip = w.dip.copy()
+        work = true_dip.copy()
+        work[w.ps:] = np.nan          # 予測区間は未知扱い（test と同じ）
+        saved = w.dip
+        w.dip = work
+        try:
+            autoreg_fill(model, w, cfg, stats, device, amp_dtype)
+            pr = w.dip[w.ps:w.n]
+            gt = true_dip[w.ps:w.n]
+            valid = ~np.isnan(gt)
+            if not valid.any():
+                continue
+            d = pr[valid] - gt[valid]
+            se += float(np.sum(d * d)); n += int(valid.sum())
+            dip_a0 = float(true_dip[w.ps - 1]) if not np.isnan(true_dip[w.ps - 1]) else 0.0
+            bd = dip_a0 - gt[valid]   # アンカー dip 一定 = 何も予測しない場合
+            base_se += float(np.sum(bd * bd))
+        finally:
+            w.dip = saved
     if n == 0:
         return float("nan"), float("nan")
     return math.sqrt(se / n), math.sqrt(base_se / n)
@@ -205,17 +254,16 @@ def train(cfg: Config, limit: int | None):
     train_ds = WindowDataset(train_store, stats, mode="train", L=cfg.L, tw_max=cfg.tw_max,
                              min_known=cfg.min_known, min_pred=cfg.min_pred,
                              type1_prob=cfg.type1_prob, seed=cfg.seed)
-    val_ds = WindowDataset(val_store, stats, mode="val", L=cfg.L, tw_max=cfg.tw_max,
-                           min_known=cfg.min_known, min_pred=cfg.min_pred,
-                           val_known_len=cfg.val_known_len)
-    print(f"train windows/epoch={len(train_ds)}  val windows={len(val_ds)}")
+    print(f"train windows/epoch={len(train_ds)}")
 
     train_loader = DataLoader(train_ds, batch_size=cfg.batch_size, shuffle=True,
                               collate_fn=collate_fn, num_workers=cfg.num_workers,
                               pin_memory=(device.type == "cuda"), drop_last=True)
-    val_loader = DataLoader(val_ds, batch_size=cfg.batch_size, shuffle=False,
-                            collate_fn=collate_fn, num_workers=cfg.num_workers,
-                            pin_memory=(device.type == "cuda"))
+
+    # ① 自己回帰 val 用の坑井 subset（予測区間がある坑井を決定的に選ぶ）
+    eval_ids = [wid for wid in sorted(val_store) if val_store[wid].n - val_store[wid].ps >= 1]
+    eval_ids = eval_ids[:cfg.val_eval_limit]
+    print(f"autoregressive val on {len(eval_ids)} wells (full prediction region w/ carry)")
 
     model = build_model(cfg, device)
     n_param = sum(p.numel() for p in model.parameters())
@@ -267,7 +315,8 @@ def train(cfg: Config, limit: int | None):
                     run_se += float((d * d).sum()); run_n += int(m.sum())
 
         train_rmse = math.sqrt(run_se / run_n) if run_n else float("nan")
-        val_rmse, base_rmse = evaluate(model, val_loader, device, amp_dtype)
+        val_rmse, base_rmse = evaluate_autoreg(
+            model, val_store, stats, cfg, device, amp_dtype, eval_ids)
         improved = val_rmse < best_rmse
         mark = " *" if improved else ""
         print(f"[epoch {epoch:3d}] lr={sched.get_last_lr()[0]:.2e}  "
@@ -322,28 +371,9 @@ def predict(cfg: Config):
     rows = []
     for wid in test_ids:
         w = store[wid]
-        n, ps, L = w.n, w.ps, min(cfg.L, w.n)
-        cur = ps
-        while cur < n:
-            a = cur - 1
-            known_len = min(a + 1, cfg.val_known_len)
-            s = a - known_len + 1
-            e = min(n, a + 1 + (L - known_len))
-            feat, twf, _, _ = build_window(w, s, e, a, stats, cfg.tw_max)
-            horiz = torch.from_numpy(feat).unsqueeze(0).to(device)
-            tw = torch.from_numpy(twf).unsqueeze(0).to(device)
-            hpad = torch.zeros(1, feat.shape[0], dtype=torch.bool, device=device)
-            tpad = torch.zeros(1, twf.shape[0], dtype=torch.bool, device=device)
-            with torch.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
-                pred = model(horiz, tw, hpad, tpad).float().cpu().numpy()[0]
-            dip_a = float(w.dip[a]) if not np.isnan(w.dip[a]) else 0.0
-            # 予測区間 (a, e) を埋める。w.dip に書き戻して次窓のアンカーに反映（carry）。
-            for t in range(a + 1, e):
-                dip_resid_t = pred[t - s] * DIP_SCALE + dip_a
-                w.dip[t] = dip_resid_t
-                tvt = float(w.baseline[t] + dip_resid_t)
-                rows.append((f"{wid}_{t}", tvt))
-            cur = e
+        autoreg_fill(model, w, cfg, stats, device, amp_dtype)   # w.dip[ps:] を carry 埋め
+        for t in range(w.ps, w.n):
+            rows.append((f"{wid}_{t}", float(w.baseline[t] + w.dip[t])))
 
     sub = pd.DataFrame(rows, columns=["id", "tvt"])
     # sample_submission の id 順に揃える

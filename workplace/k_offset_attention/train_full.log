@@ -1,0 +1,53 @@
+device=cuda  amp=torch.bfloat16
+feature_stats: {'dz_std': 0.2742515595604386, 'dgr_std': 0.2323084447227502, 'dgrdtvt_std': 13.640409213021211}
+train wells=619  val wells=154
+model_seed=42  tag=''
+preloading wells into RAM ...
+offset features: train cov=515/619  val cov=125/154
+train windows/epoch=2965
+autoregressive val on 48 wells (full prediction region w/ carry)
+model params=2.72M
+[epoch   1] lr=1.51e-04  train_rmse=  28.54ft  val_rmse=  26.38ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch   2] lr=3.01e-04  train_rmse=  17.68ft  val_rmse=  23.41ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch   3] lr=4.51e-04  train_rmse=  16.13ft  val_rmse=  23.20ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch   4] lr=6.00e-04  train_rmse=  14.62ft  val_rmse=  20.51ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch   5] lr=5.99e-04  train_rmse=  13.83ft  val_rmse=  32.45ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch   6] lr=5.95e-04  train_rmse=  12.80ft  val_rmse=  21.57ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch   7] lr=5.90e-04  train_rmse=  12.44ft  val_rmse=  15.95ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch   8] lr=5.82e-04  train_rmse=  11.80ft  val_rmse=  15.50ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch   9] lr=5.72e-04  train_rmse=  11.39ft  val_rmse=  20.32ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  10] lr=5.60e-04  train_rmse=  11.19ft  val_rmse=  14.48ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch  11] lr=5.46e-04  train_rmse=  11.73ft  val_rmse=  17.07ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  12] lr=5.30e-04  train_rmse=  10.71ft  val_rmse=  16.17ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  13] lr=5.12e-04  train_rmse=  10.85ft  val_rmse=  14.11ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch  14] lr=4.93e-04  train_rmse=  10.54ft  val_rmse=  18.42ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  15] lr=4.72e-04  train_rmse=  10.52ft  val_rmse=  14.15ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  16] lr=4.50e-04  train_rmse=  10.27ft  val_rmse=  13.74ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch  17] lr=4.27e-04  train_rmse=   9.36ft  val_rmse=  13.24ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch  18] lr=4.03e-04  train_rmse=   9.14ft  val_rmse=  17.29ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  19] lr=3.78e-04  train_rmse=   9.54ft  val_rmse=  17.61ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  20] lr=3.52e-04  train_rmse=   9.20ft  val_rmse=  12.70ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch  21] lr=3.26e-04  train_rmse=   9.97ft  val_rmse=  15.32ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  22] lr=3.00e-04  train_rmse=   9.38ft  val_rmse=  12.95ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  23] lr=2.74e-04  train_rmse=   9.08ft  val_rmse=  16.70ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  24] lr=2.48e-04  train_rmse=   9.29ft  val_rmse=  12.66ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch  25] lr=2.22e-04  train_rmse=   8.95ft  val_rmse=  13.50ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  26] lr=1.97e-04  train_rmse=   9.14ft  val_rmse=  12.95ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  27] lr=1.73e-04  train_rmse=   8.40ft  val_rmse=  13.28ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  28] lr=1.50e-04  train_rmse=   8.17ft  val_rmse=  13.54ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  29] lr=1.28e-04  train_rmse=   8.90ft  val_rmse=  13.78ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  30] lr=1.07e-04  train_rmse=   8.06ft  val_rmse=  12.11ft  (baseline= 101.07ft)  vram=0.37GB *
+[epoch  31] lr=8.79e-05  train_rmse=   7.87ft  val_rmse=  14.07ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  32] lr=7.02e-05  train_rmse=   8.57ft  val_rmse=  14.34ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  33] lr=5.43e-05  train_rmse=   7.75ft  val_rmse=  13.93ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  34] lr=4.02e-05  train_rmse=   7.97ft  val_rmse=  13.88ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  35] lr=2.81e-05  train_rmse=   7.95ft  val_rmse=  13.66ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  36] lr=1.81e-05  train_rmse=   7.84ft  val_rmse=  13.54ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  37] lr=1.02e-05  train_rmse=   7.55ft  val_rmse=  13.61ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  38] lr=4.56e-06  train_rmse=   7.18ft  val_rmse=  13.56ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  39] lr=1.14e-06  train_rmse=   7.38ft  val_rmse=  13.42ft  (baseline= 101.07ft)  vram=0.37GB
+[epoch  40] lr=0.00e+00  train_rmse=   7.60ft  val_rmse=  13.39ft  (baseline= 101.07ft)  vram=0.37GB
+early stopping (patience=10)
+done. best val_rmse=12.11ft @ epoch 30  -> /home/hono/kaggle/kaggle_rogiiwell/workplace/k_offset_attention/best_model.pt
+history -> /home/hono/kaggle/kaggle_rogiiwell/workplace/k_offset_attention/history.json
+learning curve -> /home/hono/kaggle/kaggle_rogiiwell/workplace/k_offset_attention/learning_curve.png
