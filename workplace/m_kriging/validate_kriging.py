@@ -39,6 +39,8 @@ DMAX = 3000.0        # 候補坑井の最大重心距離[ft]（offset 特徴の 
 AZMAX = 30.0         # 方位差上限[deg]
 POOL_STRIDE = 3      # 近傍坑井の点間引き（速度用。u 補間には十分密）
 RIDGE = 200.0        # wlin の勾配のリッジ（var[ft^2] に加算; 過激な外挿を抑制）
+ANCHOR_EXT = 500.0   # アンカー u が坑井範囲外でも許容するはみ出し距離[ft]
+LU_DEFAULT = 300.0   # u 方向はみ出し(端部外挿)の減衰スケール[ft]
 
 
 def well_frame(w):
@@ -58,11 +60,13 @@ def candidates(w, pool, pc, paz, pids):
 
 
 def project_candidates(w, pool, pids, idx, ca, sa):
-    """近傍坑井を対象 frame に投影し、対象点 u_t 上の (F, DV) 行列を作る。
+    """近傍坑井を対象 frame に投影し、対象点 u_t 上の (F, DV, DU) 行列を作る。
 
-    F[t, j]  = 坑井 j の dip を u_t で補間し、アンカー u_a の自値で正規化した値
+    F[t, j]  = 坑井 j の dip を u_t で補間し、アンカー u_a の自値で正規化した値。
+               u 範囲外は端の値で外挿（np.interp のクランプ）— 減衰は DU 側で扱う。
     DV[t, j] = 坑井 j の側方位置 v_j(u_t) - 対象の v_t
-    M[t, j]  = 補間が坑井 j の u 範囲内（外挿なし）
+    DU[t, j] = u_t が坑井 j の u 範囲からはみ出した距離（範囲内は 0）
+    アンカー u_a は ANCHOR_EXT までのはみ出しを許容（端の値で正規化）。
     """
     ut = w.X * ca + w.Y * sa
     vt = -w.X * sa + w.Y * ca
@@ -70,6 +74,7 @@ def project_candidates(w, pool, pids, idx, ca, sa):
     T = w.n
     F = np.full((T, len(idx)), np.nan, dtype=np.float64)
     DV = np.zeros((T, len(idx)), dtype=np.float64)
+    DU = np.zeros((T, len(idx)), dtype=np.float64)
     keep = []
     for col, j in enumerate(idx):
         po = pool[pids[j]]
@@ -82,37 +87,39 @@ def project_candidates(w, pool, pids, idx, ca, sa):
         uo, vo, dp = uo[valid], vo[valid], dp[valid]
         order = np.argsort(uo)
         uo, vo, dp = uo[order], vo[order], dp[order]
-        if not (uo[0] <= ua <= uo[-1]):
-            continue                       # アンカー u が範囲外 → 正規化できない
-        f_at_a = float(np.interp(ua, uo, dp))
-        inr = (ut >= uo[0]) & (ut <= uo[-1])
-        if inr.sum() == 0:
-            continue
-        F[inr, col] = np.interp(ut[inr], uo, dp) - f_at_a
+        if not (uo[0] - ANCHOR_EXT <= ua <= uo[-1] + ANCHOR_EXT):
+            continue                       # アンカー u が許容はみ出しも超える → 除外
+        f_at_a = float(np.interp(ua, uo, dp))          # 範囲外は端の値
+        F[:, col] = np.interp(ut, uo, dp) - f_at_a     # 全点埋め（端はクランプ外挿）
+        DU[:, col] = np.maximum(0.0, np.maximum(uo[0] - ut, ut - uo[-1]))
         DV[:, col] = np.interp(ut, uo, vo) - vt
         keep.append(col)
     if not keep:
-        return None, None
-    return F[:, keep], DV[:, keep]
+        return None, None, None
+    return F[:, keep], DV[:, keep], DU[:, keep]
 
 
-def predict(F, DV, lv, estimator):
-    """点ごとの重み付き 0次/1次回帰。カバー無し点は NaN。"""
+def predict(F, DV, DU, lv, estimator, lu=LU_DEFAULT):
+    """点ごとの重み付き 0次/1次回帰。返り値 (pred, sw)。
+
+    重み = exp(-|dv|/lv) · exp(-du/lu)。側方距離と端部外挿距離の両方で減衰。
+    sw = 重み質量（信頼度。ブレンド側で可変重みに使う）。候補ゼロ点は pred=NaN, sw=0。
+    """
     M = ~np.isnan(F)
     Fz = np.nan_to_num(F)
-    W = np.exp(-np.abs(DV) / lv) * M
+    W = np.exp(-np.abs(DV) / lv) * np.exp(-DU / lu) * M
     sw = W.sum(1)
     covd = sw > 1e-12
     mv = np.where(covd, (W * DV).sum(1) / np.maximum(sw, 1e-12), 0.0)
     mf = np.where(covd, (W * Fz).sum(1) / np.maximum(sw, 1e-12), 0.0)
     if estimator == "wmean":
-        return np.where(covd, mf, np.nan)
+        return np.where(covd, mf, np.nan), sw
     dvc = DV - mv[:, None]
     var = (W * dvc * dvc).sum(1) / np.maximum(sw, 1e-12)
     cov = (W * dvc * (Fz - mf[:, None])).sum(1) / np.maximum(sw, 1e-12)
     b1 = cov / (var + RIDGE)               # リッジ付き勾配
     b0 = mf - b1 * mv                      # dv=0（対象位置）での値
-    return np.where(covd, b0, np.nan)
+    return np.where(covd, b0, np.nan), sw
 
 
 def main():
@@ -125,8 +132,10 @@ def main():
     paz = np.array([math.atan2(float(pool[p].Y[-1] - pool[p].Y[0]),
                                float(pool[p].X[-1] - pool[p].X[0])) for p in pids])
 
-    schemes = [("wmean", 200.0), ("wmean", 400.0), ("wmean", 800.0),
-               ("wlin", 200.0), ("wlin", 400.0), ("wlin", 800.0)]
+    # (estimator, LV[側方減衰], LU[端部外挿減衰])。LU=1e9 は「外挿にペナルティ無し」
+    schemes = [("wmean", 200.0, 150.0), ("wmean", 200.0, 300.0),
+               ("wmean", 200.0, 600.0), ("wmean", 200.0, 1e9),
+               ("wmean", 400.0, 300.0)]
     acc = {s: [] for s in schemes}          # (se, n) covered のみ
     acc_full = {s: [] for s in schemes}     # fallback=アンカー一定 を含む全点
     base_acc = []                           # アンカー一定 baseline
@@ -146,19 +155,20 @@ def main():
         base_acc.append((float(np.sum(bd * bd)), int(valid.sum())))
 
         idx, d, ca, sa = candidates(w, pool, pc, paz, pids)
-        FD = project_candidates(w, pool, pids, idx, ca, sa) if len(idx) else (None, None)
+        FD = (project_candidates(w, pool, pids, idx, ca, sa)
+              if len(idx) else (None, None, None))
         if FD[0] is None:
             for s in schemes:               # カバー無し坑井 → 全点 fallback
                 acc_full[s].append((float(np.sum(bd * bd)), int(valid.sum())))
             continue
         n_cov_wells += 1
-        F, DV = FD
+        F, DV, DU = FD
         d0 = float(d[idx[0]])
         tier = "<300" if d0 < 300 else "<600" if d0 < 600 else "<1000" if d0 < 1000 else ">=1000"
 
         for s in schemes:
-            est, lv = s
-            pr_rel = predict(F, DV, lv, est)          # アンカー相対の場の値
+            est, lv, lu = s
+            pr_rel, _sw = predict(F, DV, DU, lv, est, lu=lu)   # アンカー相対の場の値
             pr = pr_rel[ps:n] + dip_a                 # アンカー整列
             m = valid & ~np.isnan(pr)
             if m.any():
@@ -193,7 +203,9 @@ def main():
             else:
                 ts.append("  -  ")
         cov_pct = 100.0 * k_c / bk
-        print(f"{s[0]:>6} LV={s[1]:4.0f} | {r_c:7.2f} ({cov_pct:4.1f}%) | {r_f:16.2f} | " + " / ".join(ts))
+        lu_lbl = "inf" if s[2] > 1e8 else f"{s[2]:.0f}"
+        print(f"{s[0]:>6} LV={s[1]:4.0f} LU={lu_lbl:>4} | {r_c:7.2f} ({cov_pct:5.1f}%) | "
+              f"{r_f:16.2f} | " + " / ".join(ts))
 
 
 if __name__ == "__main__":

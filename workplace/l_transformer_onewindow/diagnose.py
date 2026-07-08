@@ -29,7 +29,8 @@ from dataset import DIP_SCALE, build_window, build_offset_memory, preload_wells
 from train import Config, build_model, autoreg_fill
 
 HERE = Path(__file__).resolve().parent
-CKPT_PATH = HERE / "best_model.pt"
+import sys
+CKPT_PATH = HERE / (sys.argv[1] if len(sys.argv) > 1 else "best_model.pt")
 VAL_SPLIT_PATH = HERE / "val_wells.json"
 
 
@@ -125,7 +126,7 @@ def pt_weighted(per_well, wids=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=None, help="val 坑井数を制限")
-    args = ap.parse_args()
+    args = ap.parse_args(args=[a for a in sys.argv[1:] if a.startswith("-")])
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ckpt = torch.load(CKPT_PATH, map_location=device)

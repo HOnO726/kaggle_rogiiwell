@@ -1,0 +1,3 @@
+loaded /home/hono/kaggle/kaggle_rogiiwell/workplace/p_field_reflux/best_model.pt (val_rmse=12.67ft)
+val=154  offset cov=125  field cov=137
+saved 154 wells -> /home/hono/kaggle/kaggle_rogiiwell/workplace/p_field_reflux/carry_dump.npz

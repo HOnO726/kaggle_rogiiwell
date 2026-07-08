@@ -1,0 +1,25 @@
+loading wells ...
+  20/154 wells done
+  40/154 wells done
+  60/154 wells done
+  80/154 wells done
+  100/154 wells done
+  120/154 wells done
+  140/154 wells done
+
+val wells=154  (covered pts=671545, uncovered pts=81747)
+baseline(anchor一定) = 106.53ft
+field prior 単独     = 34.80ft  (covered 13.43 / uncovered 98.39)
+(参考) k_ carry: 14.44 / ens+field 現ベスト: 11.86
+
+          scheme | α= 1.0 | α= 0.5 | α=0.25 |  cov  | uncov | p50/p90(α=1) | wells +/-
+--------------------------------------------------------------------------------------
+        pure B60 | 108.11 |  61.98 |  43.29 | 108.76 | 102.53 | 66.11/186.58  |   9/145
+          band15 |  35.77 |  35.08 |  34.89 | 14.12 | 100.77 |  6.38/38.32  |  59/ 95
+          band25 |  36.58 |  35.15 |  34.84 | 16.06 | 101.05 |  9.05/38.10  |  42/110
+   band25 soft.5 |  35.68 |  34.95 |  34.80 | 14.36 | 100.19 |  6.45/37.47  |  52/100
+   band25 stiff3 |  36.68 |  35.20 |  34.86 | 16.52 | 100.79 |  9.16/39.33  |  37/116
+  band25 loose.3 |  36.73 |  35.24 |  34.88 | 16.37 | 101.14 |  9.76/38.45  |  42/110
+  band40 soft.25 |  37.74 |  35.43 |  34.90 | 18.12 | 102.13 | 10.00/43.95  |  36/117
+
+saved 154 wells -> /home/hono/kaggle/kaggle_rogiiwell/workplace/n_dtw/dtw_dump.npz
